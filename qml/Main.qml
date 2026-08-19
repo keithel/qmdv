@@ -66,7 +66,6 @@ ApplicationWindow {
         contentHeight: view.height
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        interactive: !viewSelectHandler.hovered
 
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
@@ -82,8 +81,25 @@ ApplicationWindow {
             padding: 24
 
             readOnly: true
-            selectByMouse: !flick.interactive
             wrapMode: TextArea.WordWrap
+
+            // Scrolling is the primary gesture, so a drag only selects when it
+            // starts on the glyphs themselves - not on the padding, the ragged
+            // end of a short line, the gap between blocks, or below the text.
+            //
+            // This one property is the whole arbitration: TextEdit keeps the
+            // mouse grab on press if and only if selectByMouse is set, and a
+            // Flickable will not steal a drag from a child that keeps its grab.
+            // Elsewhere the grab is up for grabs and the Flickable pans.
+            //
+            // Do not reach for flick.interactive here: a Flickable that is not
+            // interactive also drops wheel events, so the wheel would die
+            // wherever the pointer happened to rest over text.
+            selectByMouse: textHover.hovered && view.hasTextAt(textHover.point.position)
+
+            // A touch selection outlives the press that made it, and opening the
+            // context menu moves focus away from the TextArea.
+            persistentSelection: true
             background: null
             cursorDelegate: Item {} // read-only: suppress the blinking caret
 
@@ -99,25 +115,57 @@ ApplicationWindow {
 
             onLinkActivated: link => root.follow(link)
 
-            HoverHandler {
-                id: viewSelectHandler
-                acceptedModifiers: Qt.ControlModifier
-                onActiveChanged: console.log("viewSelectHandler " + (active ? "active" : "inactive"))
+            // Hit tests are in document coordinates, which start inside the
+            // padding.
+            function hasTextAt(position) {
+                return query.isTextAt(position.x - leftPadding, position.y - topPadding)
             }
-        }
-    }
 
-    CodeBlockStyler {
-        document: view.textDocument
-        blockMargin: 10
+            function blockAt(position) {
+                return query.blockRangeAt(position.x - leftPadding, position.y - topPadding)
+            }
 
-        tint: {
-            const base = view.palette.base
-            const hue = base.hslHue < 0 ? 0 : base.hslHue
-            const lightness = base.hslLightness < 0.5
-                            ? Math.min(1.0, base.hslLightness + 0.07)
-                            : Math.max(0.0, base.hslLightness - 0.045)
-            return Qt.hsla(hue, base.hslSaturation, lightness, 1.0)
+            // Both of these find their document through the parent item.
+            DocumentQuery { id: query }
+            ContextMenuTrigger { id: contextMenu }
+
+            CodeBlockStyler {
+                blockMargin: 10
+
+                tint: {
+                    const base = view.palette.base
+                    const hue = base.hslHue < 0 ? 0 : base.hslHue
+                    const lightness = base.hslLightness < 0.5
+                                    ? Math.min(1.0, base.hslLightness + 0.07)
+                                    : Math.max(0.0, base.hslLightness - 0.045)
+                    return Qt.hsla(hue, base.hslSaturation, lightness, 1.0)
+                }
+            }
+
+            // Tracks what is under the pointer for selectByMouse above. TextEdit
+            // derives its own cursor shape from that property, so the I-beam
+            // follows for free.
+            HoverHandler {
+                id: textHover
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            }
+
+            // Touch drags always pan - TextEdit never keeps a grab from a
+            // touchscreen - so selecting needs a gesture of its own. A long
+            // press takes the paragraph and hands off to the context menu the
+            // style already provides, rather than a bespoke Copy popup.
+            TapHandler {
+                acceptedDevices: PointerDevice.TouchScreen
+
+                onLongPressed: {
+                    if (!view.hasTextAt(point.position))
+                        return
+
+                    const range = view.blockAt(point.position)
+                    view.select(range.start, range.end)
+                    contextMenu.request()
+                }
+            }
         }
     }
 

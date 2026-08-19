@@ -12,9 +12,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Nothing here needs newer than 6.5 (Settings moved to QtCore then)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Qml Quick QuickControls2)
-qt_standard_project_setup(REQUIRES 6.8)
+# 6.9 for the styles' default text editing context menu, which the touch
+# long-press reuses instead of building a menu of its own.
+find_package(Qt6 6.9 REQUIRED COMPONENTS Gui Qml Quick QuickControls2)
+qt_standard_project_setup(REQUIRES 6.9)
 
 qt_add_executable(mdview
     src/main.cpp)
@@ -27,6 +28,12 @@ qt_add_qml_module(mdview
     SOURCES
         src/codeblockstyler.h
         src/codeblockstyler.cpp
+        src/contextmenutrigger.h
+        src/contextmenutrigger.cpp
+        src/documentattachment.h
+        src/documentattachment.cpp
+        src/documentquery.h
+        src/documentquery.cpp
         src/markdowndocument.h
         src/markdowndocument.cpp)
 
@@ -46,3 +53,9 @@ target_link_libraries(mdview PRIVATE
 install(TARGETS mdview
     BUNDLE  DESTINATION .
     RUNTIME DESTINATION bin)
+
+include(CTest)
+
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

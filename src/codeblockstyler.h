@@ -3,14 +3,12 @@
 
 #pragma once
 
+#include "documentattachment.h"
+
 #include <QColor>
-#include <QObject>
-#include <QPointer>
 #include <QQmlEngine>
-#include <QQuickTextDocument>
 
 QT_BEGIN_NAMESPACE
-class QTextDocument;
 class QTimer;
 QT_END_NAMESPACE
 
@@ -20,21 +18,16 @@ QT_END_NAMESPACE
 // background, which is documented behaviour rather than a bug - see the note on
 // Text::textFormat. This walks the block list after every content change and
 // paints one in.
-class CodeBlockStyler : public QObject
+class CodeBlockStyler : public DocumentAttachment
 {
     Q_OBJECT
     QML_ELEMENT
 
-    // Bind this to TextEdit::textDocument / TextArea::textDocument.
-    Q_PROPERTY(QQuickTextDocument *document READ document WRITE setDocument NOTIFY documentChanged)
     Q_PROPERTY(QColor tint READ tint WRITE setTint NOTIFY tintChanged)
     Q_PROPERTY(qreal blockMargin READ blockMargin WRITE setBlockMargin NOTIFY blockMarginChanged)
 
 public:
     explicit CodeBlockStyler(QObject *parent = nullptr);
-
-    QQuickTextDocument *document() const { return m_quickDocument; }
-    void setDocument(QQuickTextDocument *document);
 
     QColor tint() const { return m_tint; }
     void setTint(const QColor &tint);
@@ -45,15 +38,15 @@ public:
     Q_INVOKABLE void restyle();
 
 signals:
-    void documentChanged();
     void tintChanged();
     void blockMarginChanged();
+
+protected:
+    void documentReset() override;
 
 private:
     void scheduleRestyle();
 
-    QPointer<QQuickTextDocument> m_quickDocument;
-    QPointer<QTextDocument> m_document;
     QTimer *m_restyleTimer = nullptr;
     QColor m_tint;
     qreal m_blockMargin = 10.0;

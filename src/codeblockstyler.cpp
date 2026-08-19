@@ -3,7 +3,6 @@
 
 #include "codeblockstyler.h"
 
-#include <QQuickTextDocument>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
@@ -26,7 +25,7 @@ bool isCodeBlock(const QTextBlock &block)
 } // namespace
 
 CodeBlockStyler::CodeBlockStyler(QObject *parent)
-    : QObject(parent)
+    : DocumentAttachment(parent)
 {
     m_restyleTimer = new QTimer(this);
     m_restyleTimer->setSingleShot(true);
@@ -34,26 +33,16 @@ CodeBlockStyler::CodeBlockStyler(QObject *parent)
     connect(m_restyleTimer, &QTimer::timeout, this, &CodeBlockStyler::restyle);
 }
 
-void CodeBlockStyler::setDocument(QQuickTextDocument *document)
+void CodeBlockStyler::documentReset()
 {
-    if (m_quickDocument == document)
-        return;
-
-    if (m_document)
-        disconnect(m_document, nullptr, this, nullptr);
-
-    m_quickDocument = document;
-    m_document = document ? document->textDocument() : nullptr;
-
-    if (m_document) {
+    if (QTextDocument *document = textDocument()) {
         // This is a viewer; nobody is undoing anything, and the format edits
         // below would otherwise pile up on the undo stack.
-        m_document->setUndoRedoEnabled(false);
-        connect(m_document, &QTextDocument::contentsChanged,
+        document->setUndoRedoEnabled(false);
+        connect(document, &QTextDocument::contentsChanged,
                 this, &CodeBlockStyler::scheduleRestyle);
     }
 
-    emit documentChanged();
     scheduleRestyle();
 }
 
@@ -87,14 +76,15 @@ void CodeBlockStyler::scheduleRestyle()
 
 void CodeBlockStyler::restyle()
 {
-    if (!m_document || !m_tint.isValid() || m_applying)
+    QTextDocument *document = textDocument();
+    if (!document || !m_tint.isValid() || m_applying)
         return;
 
     m_applying = true;
 
-    QTextCursor cursor(m_document);
+    QTextCursor cursor(document);
     cursor.beginEditBlock();
-    for (QTextBlock block = m_document->begin(); block.isValid(); block = block.next()) {
+    for (QTextBlock block = document->begin(); block.isValid(); block = block.next()) {
         if (!isCodeBlock(block))
             continue;
 

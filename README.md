@@ -12,18 +12,31 @@ require the backing `QTextDocument`, and only `TextEdit`/`TextArea` expose it
 
 ```
 CMakeLists.txt
-qml/Main.qml            window, layout, navigation, shortcuts
-src/main.cpp            CLI, one window per file
-src/markdowndocument.*  file loading + watching, link resolution
-src/codeblockstyler.*   walks the QTextDocument, tints code blocks
+qml/Main.qml               window, layout, navigation, shortcuts, gestures
+src/main.cpp               CLI, one window per file
+src/markdowndocument.*     file loading + watching, link resolution
+src/documentattachment.*   base for helpers that attach to a text item's document
+src/codeblockstyler.*      walks the QTextDocument, tints code blocks
+src/documentquery.*        hit tests and block ranges over the laid-out document
+src/contextmenutrigger.*   opens the item's own context menu
+tests/tst_documentquery.*  hit-test and block-range coverage
 ```
 
 ## Build
 
+Qt 6.9 or newer, for the default text editing context menu the touch long-press
+reuses.
+
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOME/Qt/6.11.0/gcc_64
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOME/Qt/6.11.2/gcc_64
 cmake --build build -j
 install -Dm755 build/mdview ~/.local/bin/mdview
+```
+
+Tests are CTest targets, built unless `-DBUILD_TESTING=OFF`:
+
+```bash
+ctest --test-dir build --output-on-failure
 ```
 
 ## Usage
@@ -31,6 +44,20 @@ install -Dm755 build/mdview ~/.local/bin/mdview
 ```
 mdview [-n|--no-watch] file.md [more.md ...]
 ```
+
+Reading comes first, so scrolling is the default everywhere and selecting is the
+gesture that has to be aimed.
+
+| Gesture | Action |
+| --- | --- |
+| Wheel, scrollbar | Scroll |
+| Mouse drag on the text itself | Select |
+| Mouse drag anywhere else | Pan (margins, padding, the ragged end of a line, gaps between blocks, below the text) |
+| Right click | The usual Copy / Select All menu |
+| Touch drag | Pan, always |
+| Touch long press on text | Select that paragraph and open the same menu |
+
+Any pan clears the selection.
 
 | Key | Action |
 | --- | --- |
@@ -59,6 +86,37 @@ block list, setting a background on each code block. Two details matter:
 
 The tint colour is derived in QML from `palette.base` lightness rather than
 `Qt.lighter()`, which is a no-op on pure black.
+
+## How scroll-versus-select works
+
+One property decides it: `selectByMouse`, bound to whether a glyph is under the
+pointer.
+
+1. **`QQuickTextEdit::mousePressEvent` calls `setKeepMouseGrab(selectByMouse &&
+   isMouse)`**, and `QQuickFlickablePrivate::filterMouseEvent` refuses to steal a
+   drag from a child that keeps its grab. So a press on text selects, a press on
+   empty space is stolen by the `Flickable` past the drag threshold and pans, and
+   touch — never `isMouse` — always pans.
+2. **`flick.interactive` is deliberately left alone.**
+   `QQuickFlickable::wheelEvent` returns early when it is false, so toggling it
+   for selection would kill the wheel wherever the pointer rested over text.
+3. **The hit test is `QAbstractTextDocumentLayout::hitTest(point, Qt::ExactHit)`**
+   in `DocumentQuery`. `QTextDocumentLayout` only reports an exact hit inside a
+   line's `naturalTextRect()`, i.e. on the glyphs, not the line box that runs out
+   to the wrap width. Padding, short lines' trailing space, blank lines, block
+   margins and everything below the last block all miss, for free.
+4. **The touch long press reuses the style's menu.** `TextArea` already installs
+   `TextEditingContextMenu` through the `ContextMenu` attached property (Qt 6.9),
+   so `ContextMenuTrigger` just sends a `QContextMenuEvent` to the item —
+   `QQuickItem::event()` routes it to whatever menu is attached. Faking a right
+   click would not work: Qt suppresses its own synthesis while a `TapHandler`
+   holds a grab on the point, which is precisely how the long press is detected.
+
+`DocumentQuery` and `CodeBlockStyler` share `DocumentAttachment`, which reads the
+parent item's `textDocument` property at component completion, so both are
+declared as plain children of the `TextArea` with nothing to wire up. That lookup
+is duck-typed and invisible to QML tooling; declared anywhere else, they warn and
+stay inert.
 
 ## Design notes
 
