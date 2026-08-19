@@ -228,8 +228,20 @@ ApplicationWindow {
         root.source = previous
     }
 
+    // Two rules here, both of which fail quietly when broken:
+    //
+    // Never list a sequence that a StandardKey in the same Shortcut already
+    // covers. Registering one twice makes QShortcutMap flag the activation
+    // ambiguous, and QQuickShortcut then emits activatedAmbiguously() instead of
+    // activated() - so the shortcut does nothing at all.
+    //
+    // Always use sequences for a StandardKey, even a lone one: sequence takes
+    // only the first of its platform bindings and warns about the rest.
+
     Shortcut {
-        sequences: [StandardKey.Refresh, "Ctrl+R"]
+        // Spelled out rather than StandardKey.Refresh, which is F5 alone on some
+        // desktops and Ctrl+R, F5 on others - and would collide there.
+        sequences: ["F5", "Ctrl+R"]
         onActivated: doc.reload()
     }
     Shortcut {
@@ -237,19 +249,23 @@ ApplicationWindow {
         onActivated: root.close()
     }
     Shortcut {
-        sequences: [StandardKey.Back, "Alt+Left"]
+        // Alt+Left and Backspace on Linux and Windows, Ctrl+[ on macOS.
+        sequences: [StandardKey.Back]
         onActivated: root.goBack()
     }
     Shortcut {
+        // Ctrl+Plus needs Shift on most layouts, hence the extra Ctrl+=.
         sequences: [StandardKey.ZoomIn, "Ctrl+="]
         onActivated: root.zoom = Math.min(root.zoom + 1, root.maxZoom)
     }
     Shortcut {
-        sequences: [StandardKey.ZoomOut, "Ctrl+-"]
+        // Already Ctrl+Minus everywhere, plus whatever else the platform adds.
+        sequences: [StandardKey.ZoomOut]
         onActivated: root.zoom = Math.max(root.zoom - 1, root.minZoom)
     }
     Shortcut {
-        sequences: [StandardKey.ZoomReset, "Ctrl+0"]
+        // StandardKey has ZoomIn and ZoomOut, but no reset.
+        sequence: "Ctrl+0"
         onActivated: root.zoom = 0
     }
 }
