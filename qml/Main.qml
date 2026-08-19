@@ -125,9 +125,19 @@ ApplicationWindow {
                 return query.blockRangeAt(position.x - leftPadding, position.y - topPadding)
             }
 
-            // Both of these find their document through the parent item.
+            // The menu the style installs through the ContextMenu attached
+            // property - reading it is what forces its deferred creation. Popping
+            // it here rather than letting a QContextMenuEvent reach TextEdit is
+            // what puts it under the pointer: TextEdit remaps those events to its
+            // cursor rectangle, which lands at the far end of the selection.
+            function popupContextMenu(position) {
+                const menu = view.ContextMenu.menu
+                if (menu)
+                    menu.popup(view, position)
+            }
+
+            // Finds its document through the parent item.
             DocumentQuery { id: query }
-            ContextMenuTrigger { id: contextMenu }
 
             CodeBlockStyler {
                 blockMargin: 10
@@ -150,10 +160,24 @@ ApplicationWindow {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             }
 
+            // Qt would open the menu itself on right click, but at the cursor
+            // rectangle rather than the pointer. Handling the button here also
+            // suppresses that: Qt skips its own context menu event synthesis
+            // while a right-button TapHandler holds a passive grab on the point.
+            //
+            // The menu opens anywhere in the item, selection or not - Select All
+            // is still worth reaching.
+            TapHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                acceptedButtons: Qt.RightButton
+
+                onTapped: eventPoint => view.popupContextMenu(eventPoint.position)
+            }
+
             // Touch drags always pan - TextEdit never keeps a grab from a
             // touchscreen - so selecting needs a gesture of its own. A long
-            // press takes the paragraph and hands off to the context menu the
-            // style already provides, rather than a bespoke Copy popup.
+            // press takes the paragraph under the finger and offers the same
+            // menu, rather than a bespoke Copy popup.
             TapHandler {
                 acceptedDevices: PointerDevice.TouchScreen
 
@@ -163,7 +187,7 @@ ApplicationWindow {
 
                     const range = view.blockAt(point.position)
                     view.select(range.start, range.end)
-                    contextMenu.request()
+                    view.popupContextMenu(point.position)
                 }
             }
         }

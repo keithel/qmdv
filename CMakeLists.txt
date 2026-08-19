@@ -28,8 +28,6 @@ qt_add_qml_module(mdview
     SOURCES
         src/codeblockstyler.h
         src/codeblockstyler.cpp
-        src/contextmenutrigger.h
-        src/contextmenutrigger.cpp
         src/documentattachment.h
         src/documentattachment.cpp
         src/documentquery.h

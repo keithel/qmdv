@@ -18,7 +18,6 @@ src/markdowndocument.*     file loading + watching, link resolution
 src/documentattachment.*   base for helpers that attach to a text item's document
 src/codeblockstyler.*      walks the QTextDocument, tints code blocks
 src/documentquery.*        hit tests and block ranges over the laid-out document
-src/contextmenutrigger.*   opens the item's own context menu
 tests/tst_documentquery.*  hit-test and block-range coverage
 ```
 
@@ -53,7 +52,7 @@ gesture that has to be aimed.
 | Wheel, scrollbar | Scroll |
 | Mouse drag on the text itself | Select |
 | Mouse drag anywhere else | Pan (margins, padding, the ragged end of a line, gaps between blocks, below the text) |
-| Right click | The usual Copy / Select All menu |
+| Right click | The usual editing menu, at the pointer (Copy needs a selection) |
 | Touch drag | Pan, always |
 | Touch long press on text | Select that paragraph and open the same menu |
 
@@ -105,12 +104,16 @@ pointer.
    line's `naturalTextRect()`, i.e. on the glyphs, not the line box that runs out
    to the wrap width. Padding, short lines' trailing space, blank lines, block
    margins and everything below the last block all miss, for free.
-4. **The touch long press reuses the style's menu.** `TextArea` already installs
+4. **Both menus are the style's own, popped by hand.** `TextArea` installs
    `TextEditingContextMenu` through the `ContextMenu` attached property (Qt 6.9),
-   so `ContextMenuTrigger` just sends a `QContextMenuEvent` to the item —
-   `QQuickItem::event()` routes it to whatever menu is attached. Faking a right
-   click would not work: Qt suppresses its own synthesis while a `TapHandler`
-   holds a grab on the point, which is precisely how the long press is detected.
+   and reading `view.ContextMenu.menu` forces that deferred menu into existence,
+   so a `TapHandler` can `popup()` it at the pointer. Letting a
+   `QContextMenuEvent` reach `TextEdit` instead — which is what Qt does for a
+   right click on its own — puts the menu at the cursor rectangle, i.e. the far
+   end of whatever was just selected. Handling the right button in a `TapHandler`
+   also suppresses Qt's synthesis, because it skips it while a right-button
+   `TapHandler` holds a passive grab. The context menu *key* still takes Qt's
+   path, correctly: there is no pointer position to honour.
 
 `DocumentQuery` and `CodeBlockStyler` share `DocumentAttachment`, which reads the
 parent item's `textDocument` property at component completion, so both are
