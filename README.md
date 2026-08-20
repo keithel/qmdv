@@ -8,6 +8,9 @@ identical. The tinting is the reason this isn't pure QML: code-block backgrounds
 require the backing `QTextDocument`, and only `TextEdit`/`TextArea` expose it
 (via `textDocument`). `Text` does not.
 
+Where it is going next: [`docs/ROADMAP.md`](docs/ROADMAP.md) — chiefly making a
+rendered `.md` file trivial to bring up, starting with desktop MIME registration.
+
 ## Layout
 
 ```
