@@ -1,4 +1,4 @@
-# mdv - a lightweight cross-platform markdown viewer
+# qmdv - a lightweight cross-platform markdown viewer
 
 A lightweight cross-platform markdown viewer written in C++ with Qt Quick
 
@@ -29,7 +29,7 @@ reuses.
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOME/Qt/6.11.2/gcc_64
 cmake --build build -j
-install -Dm755 build/mdview ~/.local/bin/mdview
+install -Dm755 build/qmdv ~/.local/bin/qmdv
 ```
 
 Tests are CTest targets, built unless `-DBUILD_TESTING=OFF`:
@@ -41,7 +41,7 @@ ctest --test-dir build --output-on-failure
 ## Usage
 
 ```
-mdview [-n|--no-watch] file.md [more.md ...]
+qmdv [-n|--no-watch] file.md [more.md ...]
 ```
 
 Reading comes first, so scrolling is the default everywhere and selecting is the

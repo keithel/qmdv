@@ -1,7 +1,7 @@
 # Navigation fixture
 
 Hand fixture for the link-following and back-navigation paths. Open it with
-`build/mdview tests/navigation-fixture.md`.
+`build/qmdv tests/navigation-fixture.md`.
 
 ## Links that should navigate in place
 

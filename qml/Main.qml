@@ -4,7 +4,7 @@
 import QtCore
 import QtQuick
 import QtQuick.Controls
-import MdView
+import Qmdv
 
 ApplicationWindow {
     id: root
@@ -24,7 +24,7 @@ ApplicationWindow {
     width: 1000
     height: 800
     visible: true
-    title: doc.title ? doc.title + " - mdview" : "mdview"
+    title: doc.title ? doc.title + " - qmdv" : "qmdv"
 
     Settings {
         property alias x: root.x

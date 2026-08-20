@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-project(mdview
+project(qmdv
     VERSION 0.2.0
     DESCRIPTION "Read-only Markdown viewer (QML)"
     LANGUAGES CXX)
@@ -17,11 +17,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(Qt6 6.9 REQUIRED COMPONENTS Gui Qml Quick QuickControls2)
 qt_standard_project_setup(REQUIRES 6.9)
 
-qt_add_executable(mdview
+qt_add_executable(qmdv
     src/main.cpp)
 
-qt_add_qml_module(mdview
-    URI MdView
+qt_add_qml_module(qmdv
+    URI Qmdv
     VERSION 1.0
     QML_FILES
         qml/Main.qml
@@ -35,20 +35,20 @@ qt_add_qml_module(mdview
         src/markdowndocument.h
         src/markdowndocument.cpp)
 
-set_target_properties(mdview PROPERTIES
+set_target_properties(qmdv PROPERTIES
     WIN32_EXECUTABLE ON      # no console window when launched from Explorer
     MACOSX_BUNDLE ON)
 
-# The generated mdview_qmltyperegistrations.cpp includes the QML_ELEMENT headers
+# The generated qmdv_qmltyperegistrations.cpp includes the QML_ELEMENT headers
 # by bare name, so src/ has to be on the include path.
-target_include_directories(mdview PRIVATE src)
+target_include_directories(qmdv PRIVATE src)
 
-target_link_libraries(mdview PRIVATE
+target_link_libraries(qmdv PRIVATE
     Qt6::Gui
     Qt6::Quick
     Qt6::QuickControls2)
 
-install(TARGETS mdview
+install(TARGETS qmdv
     BUNDLE  DESTINATION .
     RUNTIME DESTINATION bin)
 

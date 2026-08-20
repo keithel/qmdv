@@ -11,9 +11,9 @@
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
-    QCoreApplication::setApplicationName(QStringLiteral("mdview"));
-    QCoreApplication::setOrganizationName(QStringLiteral("mdview"));
-    QCoreApplication::setOrganizationDomain(QStringLiteral("mdview.localdomain"));
+    QCoreApplication::setApplicationName(QStringLiteral("qmdv"));
+    QCoreApplication::setOrganizationName(QStringLiteral("qmdv"));
+    QCoreApplication::setOrganizationDomain(QStringLiteral("qmdv.localdomain"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.2.0"));
 
     // Fusion follows the system palette, including dark mode, on X11/Wayland.
@@ -46,7 +46,7 @@ int main(int argc, char *argv[])
     for (const QString &file : files) {
         const QFileInfo info(file);
         if (!info.exists() || !info.isFile()) {
-            qWarning("mdview: no such file: %s", qPrintable(file));
+            qWarning("qmdv: no such file: %s", qPrintable(file));
             continue;
         }
 
@@ -54,7 +54,7 @@ int main(int argc, char *argv[])
             {QStringLiteral("source"), QUrl::fromLocalFile(info.absoluteFilePath())},
             {QStringLiteral("watchFile"), !parser.isSet(noWatch)},
         });
-        engine.loadFromModule("MdView", "Main");
+        engine.loadFromModule("Qmdv", "Main");
     }
 
     if (engine.rootObjects().isEmpty())

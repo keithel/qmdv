@@ -3,7 +3,7 @@
 
 find_package(Qt6 6.9 REQUIRED COMPONENTS Test)
 
-# The C++ types are registered through qt_add_qml_module() on the mdview
+# The C++ types are registered through qt_add_qml_module() on the qmdv
 # executable, so there is no library to link against. Two files compiled twice is
 # cheaper than a backing library plus its static QML plugin plumbing - revisit
 # that if a second test target shows up.
