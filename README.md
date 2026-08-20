@@ -147,3 +147,19 @@ handled correctly.
 **Untrusted content:** any `textFormat` other than `PlainText` will load inline
 images over the network. Fine for your own notes; not fine for Markdown you
 didn't write.
+
+## License
+
+Copyright © 2026 Keith Kyzivat &lt;kamaji@gmail.com&gt;
+
+GPL-3.0-or-later: you may redistribute and modify it under the terms of the GNU
+General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version. It is
+distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY,
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+PURPOSE. See the GNU General Public License for more details.
+
+`LICENSE` holds the text of version 3; the *or later* permission is granted by
+this notice and by the `SPDX-License-Identifier: GPL-3.0-or-later` header each
+source file carries. A copy of the license should have come with this program;
+if not, see <https://www.gnu.org/licenses/>.
