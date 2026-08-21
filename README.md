@@ -15,6 +15,8 @@ rendered `.md` file trivial to bring up, starting with desktop MIME registration
 
 ```
 CMakeLists.txt
+share/applications/        desktop entry, configured for the install prefix
+share/icons/               scalable app icon
 qml/Main.qml               window, layout, navigation, shortcuts, gestures
 src/main.cpp               CLI, one window per file
 src/markdowndocument.*     file loading + watching, link resolution
@@ -30,10 +32,15 @@ Qt 6.9 or newer, for the default text editing context menu the touch long-press
 reuses.
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOME/Qt/6.11.2/gcc_64
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOME/Qt/6.11.2/gcc_64 \
+      -DCMAKE_INSTALL_PREFIX=$HOME/.local
 cmake --build build -j
-install -Dm755 build/qmdv ~/.local/bin/qmdv
+cmake --install build
 ```
+
+Install through CMake rather than copying the binary: the desktop entry's `Exec`
+is generated from `CMAKE_INSTALL_PREFIX` at configure time, so the two have to
+agree. See [Desktop integration](#desktop-integration).
 
 Tests are CTest targets, built unless `-DBUILD_TESTING=OFF`:
 
@@ -68,9 +75,43 @@ Any pan clears the selection.
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `Esc`, `Ctrl+W`, `Ctrl+Q` | Close |
 
-Window geometry and zoom persist through the `Settings` QML type. Desktop
-integration (`.desktop` file, Windows registry keys) is unchanged from the
-widget build.
+Window geometry and zoom persist through the `Settings` QML type.
+
+## Desktop integration
+
+`cmake --install` puts a desktop entry and a scalable icon under the prefix, so
+qmdv appears in a file manager's *Open With* for Markdown. Nothing declares a MIME
+type: `shared-mime-info` already defines `text/markdown` and maps `.md` to it.
+
+Making it the default handler is a per-user choice, so it is left to you:
+
+```bash
+update-desktop-database ~/.local/share/applications   # if installed to ~/.local
+xdg-mime default com.kyzivat.qmdv.desktop text/markdown
+xdg-mime query default text/markdown                  # confirms the association
+```
+
+Three details are deliberate, and each is load-bearing:
+
+- **`Exec` carries the absolute path**, generated from `CMAKE_INSTALL_PREFIX`.
+  A bare `qmdv` only resolves for prefixes that happen to be on the desktop
+  session's `PATH`, which `~/.local/bin` often is not.
+- **`Exec=… %F`, not `%f`.** `%F` passes each selected local file as its own
+  argument, so a multi-select in the file manager opens one process — which
+  `main()`'s loop over positional arguments already handles. `%f` would make the
+  launcher spawn a process per file.
+- **`NoDisplay=true`.** qmdv with no file argument prints its help and exits, so a
+  launcher entry would look broken. `NoDisplay` hides it from the menus without
+  touching the MIME association, so double-click and *Open With* still work.
+
+The entry is named `com.kyzivat.qmdv.desktop` rather than `qmdv.desktop` because a
+`DBusActivatable` application's bus name is its desktop file ID minus `.desktop`.
+D-Bus activation isn't implemented yet ([roadmap](docs/ROADMAP.md) §1), but
+renaming a desktop file later would invalidate the `xdg-mime` association and any
+pinned launcher, so the name that keeps that door open is the one used now.
+`main()` passes the same ID to `QGuiApplication::setDesktopFileName()`, without
+the suffix; left unset, `QXcbWindow` derives one from `organizationDomain` plus
+the executable name, which matches no installed entry.
 
 ## How the tinting works
 

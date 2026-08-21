@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Keith Kyzivat <kamaji@gmail.com> -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- Drawn on a 48px grid with 3px strokes so the letters survive down to 16px.
+       "MD" is stroked geometry rather than a <text> element: an icon must not
+       depend on a font being installed, or on how the loader resolves one. -->
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Page, with the top-right corner folded away. -->
+    <path d="M13 3h16l8 8v33a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+          fill="#f6f5f4" stroke="#3d3846" stroke-width="2.5"/>
+    <!-- The fold itself: the flap laid over the page. -->
+    <path d="M29 3v6a2 2 0 0 0 2 2h6z"
+          fill="#d5d0cc" stroke="#3d3846" stroke-width="2.5"/>
+    <!-- MD, 10.5 tall, centred on the page with the letters kept apart.
+         Everything here is bookkeeping against stroke edges, not path
+         coordinates, because a 2.7 stroke puts 1.35 of ink outside every path.
+         Usable width is the page's inner 12.25 to 35.75 (11 and 37, each inset
+         by half the 2.5 page stroke).
+         The ink spans 15.1 to 32.9, so its centre is exactly the page's 24, and
+         with stroke it reaches 13.75 and 34.25 — 1.5 clear of each inner edge.
+         The 4.1 between the paths is 1.4 of visible gap once both strokes are
+         counted; at the previous 2.6 the two letters' strokes actually met, which
+         is what made the pair read as one blob sitting off-centre.
+         The bowl is a half-ellipse, rx 4.25 against ry 5.25, rather than the
+         semicircle a 5.25 radius would give: that keeps the letter height while
+         narrowing the D by 1, which is what pays for the gap. Since the chord is
+         exactly 2 x ry the arc is still exactly half the ellipse, so the bulge is
+         rx, and rx is what counts against the right edge.
+         More breathing room than this wants a wider page (x=8..40), not smaller
+         letters. -->
+    <g stroke="#3d3846" stroke-width="2.7">
+      <path d="M15.1 33.75V23.25l3.85 5.25L22.8 23.25v10.5"/>
+      <path d="M26.9 33.75V23.25h1.75a4.25 5.25 0 0 1 0 10.5z"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Keith Kyzivat <kamaji@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The file name is reverse-DNS because a DBusActivatable application's bus name
+# is its desktop file ID minus ".desktop" (desktop entry spec, D-Bus Activation).
+# Renaming a desktop file later invalidates the xdg-mime association and any
+# pinned launcher, so the name is chosen now even though DBusActivatable is not
+# implemented yet.
+
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=qmdv
+GenericName=Markdown Viewer
+Comment=Read Markdown files rendered
+Keywords=Markdown;md;viewer;README;
+Icon=com.kyzivat.qmdv
+
+# %F, not %f: a list of local files, each passed as its own argument, so one
+# multi-select in the file manager opens one process. main() already loops over
+# its positional arguments and gives each file a window.
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/qmdv %F
+TryExec=@CMAKE_INSTALL_FULL_BINDIR@/qmdv
+Terminal=false
+StartupNotify=true
+
+# Hidden from the menus on purpose: qmdv with no file argument prints its help
+# and exits, so a launcher entry would look like it does nothing. NoDisplay does
+# not affect the MIME association, so double-click and "Open With" still work.
+# Revisit if a no-argument mode ever appears (roadmap §2's directory listing).
+NoDisplay=true
+
+# Utility is the main category TextTools hangs off. "Viewer" is left out
+# deliberately: it would drag in a second main category (it needs Office or
+# Graphics), which desktop-file-validate warns can list an app twice in the
+# menu, and it earns nothing while NoDisplay is set.
+Categories=Utility;TextTools;
+MimeType=text/markdown;text/x-markdown;

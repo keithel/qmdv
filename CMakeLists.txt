@@ -8,6 +8,12 @@ project(qmdv
     DESCRIPTION "Read-only Markdown viewer (QML)"
     LANGUAGES CXX)
 
+# The desktop entry ID, and so also the icon name, the Wayland app_id and the
+# bus name a future DBusActivatable entry would have to claim. One definition,
+# because the desktop file, the icon file and setDesktopFileName() must agree
+# exactly or the window silently fails to match its launcher entry.
+set(QMDV_DESKTOP_ID "com.kyzivat.qmdv")
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -43,14 +49,37 @@ set_target_properties(qmdv PROPERTIES
 # by bare name, so src/ has to be on the include path.
 target_include_directories(qmdv PRIVATE src)
 
+target_compile_definitions(qmdv PRIVATE
+    QMDV_DESKTOP_ID="${QMDV_DESKTOP_ID}")
+
 target_link_libraries(qmdv PRIVATE
     Qt6::Gui
     Qt6::Quick
     Qt6::QuickControls2)
 
+include(GNUInstallDirs)
+
 install(TARGETS qmdv
     BUNDLE  DESTINATION .
-    RUNTIME DESTINATION bin)
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# Desktop registration, so a .md file opens here from the file manager. Nothing
+# to do for the MIME type itself: shared-mime-info already defines
+# text/markdown and maps .md to it.
+if(UNIX AND NOT APPLE)
+    # The desktop entry is configured rather than copied so Exec carries the
+    # absolute install path; a bare "qmdv" would only resolve for prefixes that
+    # happen to be on PATH.
+    configure_file(share/applications/${QMDV_DESKTOP_ID}.desktop.in
+        ${CMAKE_CURRENT_BINARY_DIR}/${QMDV_DESKTOP_ID}.desktop
+        @ONLY)
+
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${QMDV_DESKTOP_ID}.desktop
+        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
+
+    install(FILES share/icons/hicolor/scalable/apps/${QMDV_DESKTOP_ID}.svg
+        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps)
+endif()
 
 include(CTest)
 

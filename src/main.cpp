@@ -13,8 +13,15 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("qmdv"));
     QCoreApplication::setOrganizationName(QStringLiteral("qmdv"));
-    QCoreApplication::setOrganizationDomain(QStringLiteral("qmdv.localdomain"));
+    QCoreApplication::setOrganizationDomain(QStringLiteral("kyzivat.com"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.2.0"));
+
+    // Names the desktop entry that represents this window, so the shell shows
+    // our icon and name instead of guessing. Without it QXcbWindow falls back to
+    // organizationDomain + the executable basename, which matches no installed
+    // entry. The suffix is omitted deliberately: setDesktopFileName() warns and
+    // strips a trailing ".desktop".
+    QGuiApplication::setDesktopFileName(QStringLiteral(QMDV_DESKTOP_ID));
 
     // Fusion follows the system palette, including dark mode, on X11/Wayland.
     // Basic does not, and the code-block tint is derived from palette.base.
