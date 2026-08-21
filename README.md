@@ -9,7 +9,8 @@ require the backing `QTextDocument`, and only `TextEdit`/`TextArea` expose it
 (via `textDocument`). `Text` does not.
 
 Where it is going next: [`docs/ROADMAP.md`](docs/ROADMAP.md) — chiefly making a
-rendered `.md` file trivial to bring up, starting with desktop MIME registration.
+rendered `.md` file trivial to bring up. Desktop registration is done; stdin and
+clipboard input are next.
 
 ## Layout
 

@@ -8,17 +8,32 @@ screen, rendered".
 Two standing constraints: qmdv stays a lightweight *reader*, and nothing here may
 make startup slower or dismissal harder. `Esc` closing the window is deliberate.
 
-## 1. Desktop registration
+## 1. Desktop registration — done, except D-Bus activation
 
-Bounded, conventional, and the item that changes daily use most.
+Bounded, conventional, and the item that changes daily use most. Shipped and
+verified by hand: double-clicking a `.md` in Nautilus opens qmdv, and falls back
+to the previous handler once qmdv is uninstalled. See the README's *Desktop
+integration* for the reasoning behind each key.
 
-- `.desktop` file with `MimeType=text/markdown;text/x-markdown;`, an icon, and
-  `Exec=qmdv %F` — `%F`, not `%f`, so a Nautilus multi-select opens one process
-  for several files, which the one-window-per-file `main()` already handles.
-- `xdg-mime default qmdv.desktop text/markdown` so double-clicking works.
-- `DBusActivatable=true` with the `org.freedesktop.Application` interface, so the
-  desktop hands files to a running instance instead of paying cold start. This is
-  the real "easy to bring up" win, and it is also where resident mode (§4) lives.
+- **Done.** `com.kyzivat.qmdv.desktop` with
+  `MimeType=text/markdown;text/x-markdown;`, a scalable icon, and `Exec=… %F` —
+  `%F`, not `%f`, so a Nautilus multi-select opens one process for several files,
+  which the one-window-per-file `main()` already handles. No MIME type is
+  declared: `shared-mime-info` already defines `text/markdown` and maps `.md`.
+- **Done.** Install and uninstall both refresh the applications directory's
+  `mimeinfo.cache`, which is what actually makes the association take and release.
+  Choosing the *default* handler stays a per-user `xdg-mime default` call. Note
+  that with no competing claimant, resolution already falls through the cache to
+  qmdv without one.
+- **Remaining: `DBusActivatable=true`** with the `org.freedesktop.Application`
+  interface, so the desktop hands files to a running instance instead of paying
+  cold start. This is the real "easy to bring up" win, and it is also where
+  resident mode (§4) lives — which is why it is deferred rather than done: there
+  is no long-lived process to hand files to yet, so today it would be pure added
+  surface. The entry is already named reverse-DNS to keep the door open, since a
+  D-Bus activatable application's bus name is its desktop file ID minus
+  `.desktop`, and renaming later would invalidate the `xdg-mime` association and
+  any pinned launcher.
 
 ## 2. Input paths beyond a filename argument
 
