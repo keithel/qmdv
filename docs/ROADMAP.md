@@ -118,3 +118,72 @@ time it wakes.
   offer a clear action. Persisting scroll offset and zoom per file makes reopen
   continuous — the same idea as the existing reload-time `savedContentY`, made
   durable.
+
+## 5. Flatpak
+
+Packaging, so bringing qmdv up does not start with building Qt against the right
+kit. It reuses §1 rather than competing with it, and the §1 decisions already fit:
+`com.kyzivat.qmdv` satisfies Flathub's app ID rules (reverse-DNS, three
+components, lowercase domain, no generic final term), the scalable SVG satisfies
+its icon requirement, and because `Exec` is generated from
+`CMAKE_INSTALL_PREFIX` the manifest's `-DCMAKE_INSTALL_PREFIX=/app` produces a
+correct entry with no second code path.
+
+Runtime: `org.kde.Platform`/`org.kde.Sdk`, which ship Qt and carry branches 6.9,
+6.10 and 6.11 on Flathub today — so the 6.9 floor is met and 6.11 matches the kit
+used locally. The branch numbers track Qt minor versions by KDE's convention
+rather than by anything the runtime metadata states; confirm the actual Qt version
+on the first build. Building against `org.freedesktop.Platform` instead would mean
+building Qt in the manifest, which is not worth it for a viewer this size.
+
+Still to write: the manifest, and an AppStream metainfo file
+(`share/metainfo/com.kyzivat.qmdv.metainfo.xml`) whose ID must match the app ID
+exactly. Flathub requires the metainfo to pass validation, and it is what GNOME
+Software reads; it wants a license, screenshots, an OARS content rating and a
+`<releases>` history, which means a tagged release rather than a moving `master`.
+
+### The sandbox is the design work
+
+The permissions are the whole of it, and two of qmdv's existing features are
+exactly what a sandbox makes awkward:
+
+- **Relative link following breaks under the document portal.** A file handed
+  over by the file manager arrives as a `/run/user/<uid>/doc/...` path granting
+  that *one* file. `MarkdownDocument`'s link resolution — and relative image
+  paths — reach siblings that the portal has not granted, so
+  `tests/navigation-fixture.md` would stop navigating. That argues for
+  `--filesystem=host:ro`, which is honest for a read-only viewer and keeps the
+  sandbox meaningful by still refusing writes and network. Decide this
+  deliberately; it is the difference between a viewer that follows links and one
+  that opens single files.
+- **Reload wants inotify on a path the portal owns.** `QFileSystemWatcher` over
+  the portal's FUSE mount is the thing to test first, because reload-on-change is
+  not a nicety here. `--filesystem=host:ro` sidesteps it by watching the real
+  path.
+- **No network is a feature.** The README's warning that any non-`PlainText`
+  format loads inline images over the network is neutralised by simply never
+  granting `--share=network`.
+- Otherwise the conventional set: `--socket=wayland`, `--socket=fallback-x11`,
+  `--share=ipc`, `--device=dri`.
+
+### Where it conflicts with the rest of this roadmap
+
+Worth settling before either is built, because the tension is real: **§4's
+document sources are host-integration features that a sandbox largely forbids.**
+Reading the focused window's `/proc/<pid>/cwd`, the host's
+`~/.local/share/recently-used.xbel`, shell history, and shelling out to
+`git ls-files` all assume a view of the host that a Flatpak does not get — and
+`recently-used.xbel` in particular is per-sandbox unless shared explicitly. §3's
+search provider needs checking too: whether Flatpak's exports cover
+`share/gnome-shell/search-providers` at all, and if so, what the provider could
+still see. So Flatpak favours the plain-viewer roadmap (§1, §2) and fights the
+resident-mode one (§3, §4). If resident mode is the destination, Flatpak is a
+convenience build for people who want the viewer, not the primary channel.
+
+Sequencing, then: an in-tree manifest plus a locally built bundle first —
+`flatpak` and `flatpak-builder` are both already installed — and a Flathub
+submission only once §2/§4 direction has settled, since Flathub adds tagged
+releases, screenshots and a maintained manifest to the standing cost. Note that
+the gesture layer still has no automated coverage, so a sandboxed build needs the
+same hand verification, with the added question of whether touch and the wheel
+behave identically through the portal.
