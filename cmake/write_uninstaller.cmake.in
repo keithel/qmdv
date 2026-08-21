@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Keith Kyzivat <kamaji@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Writes <prefix>/share/qmdv/uninstall.cmake during `cmake --install`, so the
+# install can be undone without the build tree.
+#
+# Declared as the last install rule, which is what makes this work: there is no
+# post-install hook to use instead, because install_manifest.txt is only written
+# after every install rule has run. The variable behind it,
+# CMAKE_INSTALL_MANIFEST_FILES, is readable here and already complete - it also
+# reflects a `cmake --install --prefix` override, which a path baked in at
+# configure time would get wrong.
+
+set(dest "${CMAKE_INSTALL_PREFIX}/@CMAKE_INSTALL_DATADIR@/qmdv/uninstall.cmake")
+
+# The script lists itself, so it cannot outlive the files it describes.
+set(QMDV_UNINSTALL_FILES "${CMAKE_INSTALL_MANIFEST_FILES};${dest}")
+
+# Empty, so the generated copy takes the baked-list branch and never refers back
+# to a build tree that may be gone by then.
+set(QMDV_MANIFEST "")
+
+# DESTDIR shifts where the file is written, never what it records.
+message(STATUS "Installing: ${dest}")
+configure_file("@CMAKE_CURRENT_SOURCE_DIR@/cmake/uninstall.cmake.in"
+    "$ENV{DESTDIR}${dest}"
+    @ONLY)
+
+# Append to the manifest so the build tree's `uninstall` target removes this
+# script too, rather than orphaning it.
+list(APPEND CMAKE_INSTALL_MANIFEST_FILES "${dest}")

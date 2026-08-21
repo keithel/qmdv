@@ -42,6 +42,53 @@ Install through CMake rather than copying the binary: the desktop entry's `Exec`
 is generated from `CMAKE_INSTALL_PREFIX` at configure time, so the two have to
 agree. See [Desktop integration](#desktop-integration).
 
+`CMAKE_INSTALL_RPATH_USE_LINK_PATH` defaults to `TRUE` here, which records the
+kit's library directory in the installed binary. Qt's own default RUNPATH,
+`$ORIGIN:$ORIGIN/../lib`, assumes Qt is deployed next to the binary; against a Qt
+from the online installer it is not, so without this the installed qmdv binds to
+the distro's older `libQt6Core` and cannot find `libQt6QuickControls2` — it fails
+at launch, which from a file manager looks like nothing happening. CMake omits
+directories already on the implicit linker path, so a build against a system Qt
+gains nothing; packagers can set `CMAKE_SKIP_INSTALL_RPATH`. The recorded path is
+the exact kit, so changing kits means reconfigure and reinstall. A system install is the
+same with `-DCMAKE_INSTALL_PREFIX=/usr/local` and `sudo cmake --install build`;
+don't install to both, since the same desktop ID under `XDG_DATA_HOME` shadows
+the one under `XDG_DATA_DIRS`.
+
+To remove it again, either from the build tree:
+
+```bash
+cmake --build build --target uninstall
+```
+
+or from the install itself, with no build tree needed:
+
+```bash
+cmake -P ~/.local/share/qmdv/uninstall.cmake      # or <prefix>/share/qmdv/…
+```
+
+CMake has no built-in uninstall target — the install location is only known at
+install time — so the build-tree route is the recipe from its FAQ: a configured
+script walking `build/install_manifest.txt`. It removes what the *most recent*
+install from this build tree wrote, which is the right set even if the prefix has
+since been reconfigured, and it errors out rather than doing nothing when that
+manifest is missing.
+
+The installed script is the same template with its file list baked in, written by
+the last `install(SCRIPT)` rule. That ordering is the whole trick: there is no
+post-install hook, because `install_manifest.txt` is only written after every
+rule has run — but `CMAKE_INSTALL_MANIFEST_FILES` is readable from install-time
+code and complete by then. Reading it there also picks up a
+`cmake --install --prefix` override, which a path fixed at configure time would
+get wrong. The script lists itself, so it cannot outlive what it describes, and
+it prunes `share/qmdv` on the way out.
+
+Both honour `DESTDIR`, so a staged install can be undone the same way, and both
+rebuild the desktop database afterwards — a removed entry otherwise lingers in
+`mimeinfo.cache` and `text/markdown` keeps resolving to a binary that is gone.
+When no entries are left at all they drop the stale cache instead of recreating
+it, so uninstalling leaves nothing behind.
+
 Tests are CTest targets, built unless `-DBUILD_TESTING=OFF`:
 
 ```bash
@@ -83,10 +130,14 @@ Window geometry and zoom persist through the `Settings` QML type.
 qmdv appears in a file manager's *Open With* for Markdown. Nothing declares a MIME
 type: `shared-mime-info` already defines `text/markdown` and maps `.md` to it.
 
-Making it the default handler is a per-user choice, so it is left to you:
+The install also rebuilds that directory's `mimeinfo.cache`, since the entry does
+not resolve for `text/markdown` until something refreshes it — except under
+`DESTDIR`, where the cache would land in the staging tree and ship as a file the
+package manager generates from its own triggers, so it is left to the packager.
+
+Becoming the *default* handler is a per-user choice, so that part is left to you:
 
 ```bash
-update-desktop-database ~/.local/share/applications   # if installed to ~/.local
 xdg-mime default com.kyzivat.qmdv.desktop text/markdown
 xdg-mime query default text/markdown                  # confirms the association
 ```

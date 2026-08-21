@@ -1,0 +1,113 @@
+# SPDX-FileCopyrightText: 2026 Keith Kyzivat <kamaji@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Uninstall script for qmdv, configured from this one template into two places:
+#
+#   - the build tree, where the file list comes from install_manifest.txt and the
+#     `uninstall` target runs it. This is the recipe from the CMake FAQ; CMake
+#     generates no uninstall target of its own, because the install location is
+#     only known at install time.
+#
+#   - <prefix>/share/qmdv/uninstall.cmake, written during the install with the
+#     list baked in, so the install can be undone without the build tree:
+#
+#         cmake -P <prefix>/share/qmdv/uninstall.cmake
+#
+# The baked list decides which mode this copy is in.
+
+set(files "@QMDV_UNINSTALL_FILES@")
+
+if(NOT files)
+    # Build-tree mode. The manifest records the most recent install from this
+    # build tree, which is the right set to remove even if the prefix has since
+    # been reconfigured: those are the files actually on disk.
+    set(manifest "@QMDV_MANIFEST@")
+
+    if(NOT EXISTS "${manifest}")
+        message(FATAL_ERROR
+            "Cannot find the install manifest: ${manifest}\n"
+            "Nothing has been installed from this build tree, so there is "
+            "nothing to uninstall.")
+    endif()
+
+    file(STRINGS "${manifest}" files)
+endif()
+
+foreach(file ${files})
+    # DESTDIR is honoured so a staged install can be undone the same way. It is
+    # never part of a recorded path, only a prefix applied when touching disk.
+    set(path "$ENV{DESTDIR}${file}")
+
+    if(IS_SYMLINK "${path}" OR EXISTS "${path}")
+        message(STATUS "Uninstalling: ${path}")
+
+        # The FAQ recipe shells out via exec_program() here. That command has
+        # been deprecated since CMake 3.0 and is a FATAL_ERROR once CMP0153 is
+        # NEW, so remove the file directly instead.
+        file(REMOVE "${path}")
+
+        if(EXISTS "${path}")
+            message(FATAL_ERROR "Failed to remove: ${path}")
+        endif()
+
+        if(file MATCHES "\\.desktop$")
+            get_filename_component(dir "${path}" DIRECTORY)
+            list(APPEND desktop_dirs "${dir}")
+        endif()
+
+        # Removing this script is expected: it is in its own list so that it
+        # does not outlive what it describes. CMake has already read the whole
+        # file by now, so deleting it mid-run is safe. Its directory belongs to
+        # qmdv alone, so it is the one directory worth pruning.
+        if(file MATCHES "/qmdv/uninstall\\.cmake$")
+            get_filename_component(prune_dir "${path}" DIRECTORY)
+        endif()
+    else()
+        message(STATUS "Not installed, skipping: ${path}")
+    endif()
+endforeach()
+
+# Removing the entry is not enough on its own: it lingers in that directory's
+# mimeinfo cache, so text/markdown would still resolve to an entry whose binary
+# is gone. Rebuilding the database is the same step the README gives after
+# installing.
+if(desktop_dirs)
+    find_program(UPDATE_DESKTOP_DATABASE update-desktop-database)
+
+    if(UPDATE_DESKTOP_DATABASE)
+        list(REMOVE_DUPLICATES desktop_dirs)
+
+        foreach(dir ${desktop_dirs})
+            if(NOT IS_DIRECTORY "${dir}")
+                continue()
+            endif()
+
+            file(GLOB remaining "${dir}/*.desktop")
+
+            if(remaining)
+                message(STATUS "Rebuilding the desktop database in: ${dir}")
+                execute_process(COMMAND "${UPDATE_DESKTOP_DATABASE}" "${dir}")
+            else()
+                # Nothing is left to index, and running the tool here would
+                # *create* a mimeinfo.cache - so uninstalling would leave behind
+                # a file that was not there beforehand. Drop the stale cache
+                # instead; with no entries left it describes nothing.
+                message(STATUS "No entries left in ${dir}, dropping any stale cache")
+                file(REMOVE "${dir}/mimeinfo.cache")
+            endif()
+        endforeach()
+    else()
+        message(STATUS
+            "update-desktop-database not found; the removed entry may linger "
+            "in the mimeinfo cache until it is rebuilt.")
+    endif()
+endif()
+
+if(prune_dir AND IS_DIRECTORY "${prune_dir}")
+    file(GLOB leftovers "${prune_dir}/*")
+
+    if(NOT leftovers)
+        message(STATUS "Pruning empty directory: ${prune_dir}")
+        file(REMOVE_RECURSE "${prune_dir}")
+    endif()
+endif()
