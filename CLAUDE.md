@@ -15,7 +15,14 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 cmake --build build --target all_qmllint     # qmllint over qml/, part of no other target
 ./build/qmdv README.md
+
+cmake --install build                        # configure with -DCMAKE_INSTALL_PREFIX=$HOME/.local
+cmake --build build --target uninstall       # or cmake -P <prefix>/share/qmdv/uninstall.cmake
 ```
+
+A user install must go to `$HOME/.local`, not `$HOME`: `XDG_DATA_HOME` defaults to
+`$HOME/.local/share`, and nothing searches `$HOME/share`, so a `$HOME` prefix
+installs a desktop entry that is simply invisible.
 
 One test function, or one data row:
 
@@ -33,6 +40,13 @@ Reconfigure from scratch when the Qt kit changes: `build/` pins the old kit's
 `engine.loadFromModule("Qmdv", "Main")` and initial properties. All layout,
 navigation, gestures and shortcuts live in `qml/Main.qml`; the C++ types exist
 only to reach things QML cannot.
+
+`share/` and `cmake/` are the packaging half, driven entirely from the single
+`QMDV_DESKTOP_ID` in `CMakeLists.txt`: a configured `.desktop` entry, a scalable
+icon, and one uninstall template configured twice — into the build tree for the
+`uninstall` target, and into `<prefix>/share/qmdv` during the install, so an
+install can be undone without the build tree. The README's *Desktop integration*
+section carries the reasoning behind each desktop-entry key.
 
 `MarkdownDocument` owns file loading, `QFileSystemWatcher` reload and link
 resolution. `TextDocument::source` is deliberately unused (tech preview, no
@@ -52,8 +66,8 @@ inert when the object is declared anywhere else.
 
 ## Invariants
 
-Each of these was a real bug, and each fails **silently** — no exception, no
-warning, just a feature that quietly does nothing.
+Each of these was either a real bug here or a trap this code sets, and each fails
+**silently** — no exception, no warning, just a feature that quietly does nothing.
 
 1. **Never toggle `Flickable.interactive` to control selection.**
    `QQuickFlickable::wheelEvent` returns early when it is false, so the wheel
@@ -76,6 +90,26 @@ warning, just a feature that quietly does nothing.
 6. **Markdown source indices are not rendered document positions.** Anything
    that needs the latter belongs in `DocumentQuery`, not in QML against
    `doc.text`.
+7. **`install(SCRIPT)` stays the last install rule.** It writes the installed
+   uninstaller from `CMAKE_INSTALL_MANIFEST_FILES`, which is only complete once
+   every rule above it has run — the manifest *file* does not exist until the
+   whole install finishes, which is why there is no post-install hook to use
+   instead. Declare an install rule after it and the generated uninstaller
+   quietly omits those files, leaving an incomplete uninstall nobody notices.
+8. **Do not drop `CMAKE_INSTALL_RPATH_USE_LINK_PATH`.** Qt gives installed
+   binaries a relocatable `$ORIGIN:$ORIGIN/../lib`, which only resolves when Qt
+   is deployed beside them. Against a kit under `~/Qt` it is not, so the
+   installed binary binds the distro's older `libQt6Core`, cannot find
+   `libQt6QuickControls2`, and dies at launch — which, started from a file
+   manager, looks like nothing happening at all. The build tree keeps working
+   throughout, so this is invisible until you run what you installed.
+9. **`QMDV_DESKTOP_ID` has three consumers that must agree**: the `.desktop`
+   file name, the icon file name, and `setDesktopFileName()` in `main()`. Skew
+   any one and the window stops matching its launcher entry, with no diagnostic.
+   Pass it without the `.desktop` suffix; `setDesktopFileName()` warns and strips
+   one. It is reverse-DNS because a `DBusActivatable` application's bus name is
+   its desktop file ID minus `.desktop`, and renaming later would invalidate the
+   `xdg-mime` association and any pinned launcher.
 
 ## Conventions
 
@@ -92,6 +126,13 @@ by hand, with `tests/navigation-fixture.md` for the link-following and
 back-navigation branches. Note that `-platform offscreen` reports fewer key
 bindings than a real desktop, so a clean offscreen startup does **not** prove a
 clean startup for the user.
+
+Desktop integration has no automated coverage either, and `desktop-file-validate`
+passing proves only that the entry parses. Verify it by installing and
+double-clicking a `.md` in the file manager, then uninstalling and confirming it
+falls back to the previous handler — the second half is what proves the
+uninstall-time `mimeinfo.cache` rebuild worked rather than leaving a dead entry on
+offer. Check `ldd` on the *installed* binary too, per invariant 8.
 
 ## Roadmap
 
