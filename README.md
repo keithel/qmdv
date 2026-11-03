@@ -125,6 +125,11 @@ Any pan clears the selection.
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `Esc`, `Ctrl+W`, `Ctrl+Q` | Close |
 
+A small zoom panel drops from the top edge while the pointer moves over the window
+(and whenever the zoom changes), with `−`, `+` and *Reset* buttons. At the default
+zoom it is dimmed; a non-default zoom is shown bold. It retracts after three still
+seconds, or when the pointer leaves the window.
+
 Window geometry and zoom persist through the `Settings` QML type.
 
 ## Desktop integration

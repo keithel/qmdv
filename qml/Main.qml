@@ -4,6 +4,7 @@
 import QtCore
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import Qmdv
 
 ApplicationWindow {
@@ -16,6 +17,7 @@ ApplicationWindow {
     property int zoom: 0
     property var backStack: []
     property real savedContentY: 0
+    property bool zoomPanelWanted: false
 
     readonly property int maxTextWidth: 900
     readonly property int baseFontSize: 11
@@ -71,6 +73,14 @@ ApplicationWindow {
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         onMovementStarted: view.deselect()
+
+        // Reveals the zoom panel on any pointer motion over the viewer.
+        HoverHandler {
+            id: windowHover
+
+            onPointChanged: root.pointerMoved(point.scenePosition)
+            onHoveredChanged: root.pointerPresenceChanged()
+        }
 
         TextArea {
             id: view
@@ -217,6 +227,141 @@ ApplicationWindow {
                 }
             }
         }
+    }
+
+    // Zoom indicator, dropped from the top edge of the content - directly under
+    // the titlebar - while the pointer is moving over the viewer, and put away
+    // after a few still seconds or when the pointer leaves. At zoom 0 it is
+    // deliberately muted: the point is to make a non-default zoom hard to miss.
+    Pane {
+        id: zoomPanel
+
+        readonly property bool shown: root.zoomPanelWanted
+        readonly property bool zoomed: root.zoom !== 0
+        // The percentage is relative to the base size, and follows the clamp on
+        // the font size so it never claims more shrinkage than is displayed.
+        readonly property int percent: Math.round(100 * Math.max(6, root.baseFontSize + root.zoom)
+                                                  / root.baseFontSize)
+
+        z: 1
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: shown ? 0 : -height
+        visible: y > -height
+        padding: 4
+        opacity: zoomed ? 1.0 : 0.75
+
+        Behavior on y {
+            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+        }
+
+        background: Rectangle {
+            color: zoomPanel.palette.window
+            border.color: zoomPanel.palette.mid
+            bottomLeftRadius: 8
+            bottomRightRadius: 8
+        }
+
+        HoverHandler {
+            id: panelHover
+
+            onPointChanged: root.pointerMoved(point.scenePosition)
+            onHoveredChanged: root.pointerPresenceChanged()
+        }
+
+        RowLayout {
+            spacing: 2
+
+            // NoFocus on all three, so clicking them leaves the text selection
+            // and keyboard focus alone.
+            ToolButton {
+                text: "\u2212"
+                focusPolicy: Qt.NoFocus
+                enabled: root.zoom > root.minZoom
+                onClicked: root.setZoom(root.zoom - 1)
+            }
+
+            Label {
+                id: percentLabel
+
+                text: zoomPanel.percent + "%"
+                horizontalAlignment: Text.AlignHCenter
+                Layout.minimumWidth: metrics.advanceWidth
+                font.bold: zoomPanel.zoomed
+                color: zoomPanel.zoomed ? zoomPanel.palette.windowText
+                                        : zoomPanel.palette.placeholderText
+
+                TextMetrics { id: metrics; text: "000%"; font: percentLabel.font }
+            }
+
+            ToolButton {
+                text: "+"
+                focusPolicy: Qt.NoFocus
+                enabled: root.zoom < root.maxZoom
+                onClicked: root.setZoom(root.zoom + 1)
+            }
+
+            ToolButton {
+                text: qsTr("Reset")
+                focusPolicy: Qt.NoFocus
+                enabled: zoomPanel.zoomed
+                onClicked: root.setZoom(0)
+            }
+        }
+    }
+
+    // Counted from the last pointer motion, so the panel stays while it is being
+    // used. It also stays while the pointer rests on it.
+    Timer {
+        id: zoomPanelTimer
+
+        interval: 3000
+        onTriggered: {
+            if (!panelHover.hovered)
+                root.zoomPanelWanted = false
+        }
+    }
+
+    // Any zoom change is worth showing - keyboard, wheel or pinch included, and
+    // the restored zoom at startup - so the user sees what they just did.
+    onZoomChanged: revealZoomPanel()
+
+    // Pointer gone from the window. The panel is a sibling above the Flickable,
+    // so moving onto it ends the window handler's hover a moment before the
+    // panel's own handler begins - and acting on that gap hides the panel from
+    // under the pointer, which then re-reveals it as it slides clear, forever.
+    // Hence the grace period: only both handlers staying unhovered counts.
+    Timer {
+        id: zoomPanelLeaveTimer
+
+        interval: 100
+        onTriggered: root.zoomPanelWanted = false
+    }
+
+    function pointerPresenceChanged() {
+        if (windowHover.hovered || panelHover.hovered)
+            zoomPanelLeaveTimer.stop()
+        else
+            zoomPanelLeaveTimer.restart()
+    }
+
+    // Qt sends a synthetic hover at the last pointer position once per frame
+    // whenever any item is dirty, and the panel's own slide dirties items - so
+    // pointChanged fires for a pointer that is not moving, and counting it as
+    // motion makes a hidden panel pop straight back up. Only a changed scene
+    // position is motion. Scene, not item, coordinates: the panel's own
+    // handler sees its item move under a still pointer.
+    property point lastPointerPos
+
+    function pointerMoved(scenePos) {
+        if (scenePos.x === lastPointerPos.x && scenePos.y === lastPointerPos.y)
+            return
+        lastPointerPos = scenePos
+        revealZoomPanel()
+    }
+
+    function revealZoomPanel() {
+        zoomPanelWanted = true
+        zoomPanelTimer.restart()
     }
 
     footer: Label {
