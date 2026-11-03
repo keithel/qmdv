@@ -18,6 +18,7 @@ ApplicationWindow {
     property real savedContentY: 0
 
     readonly property int maxTextWidth: 900
+    readonly property int baseFontSize: 11
     readonly property int minZoom: -6
     readonly property int maxZoom: 12
 
@@ -111,7 +112,7 @@ ApplicationWindow {
             // Relative image paths resolve against the document, not the .qml.
             baseUrl: doc.source
 
-            font.pointSize: Math.max(6, 11 + root.zoom)
+            font.pointSize: Math.max(6, root.baseFontSize + root.zoom)
 
             onLinkActivated: link => root.follow(link)
 
@@ -158,6 +159,31 @@ ApplicationWindow {
             HoverHandler {
                 id: textHover
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            }
+
+            // Ctrl+wheel zooms. Flickable's wheelEvent never looks at modifiers,
+            // so without this handler consuming the event Ctrl+wheel would just
+            // scroll. acceptedModifiers matches exactly, so a plain wheel (or one
+            // with any other modifier) still falls through to the Flickable.
+            WheelHandler {
+                acceptedModifiers: Qt.ControlModifier
+                onWheel: event => root.setZoom(root.zoom + (event.angleDelta.y > 0 ? 1 : -1))
+            }
+
+            // Pinch zooms, on a touchscreen or a touchpad's native gesture. It
+            // needs two points, so single-finger panning is unaffected. activeScale
+            // is relative to the start of the gesture, hence the remembered base.
+            PinchHandler {
+                property int startZoom: 0
+
+                target: null
+                onActiveChanged: if (active) startZoom = root.zoom
+                onActiveScaleChanged: {
+                    if (active) {
+                        const size = (root.baseFontSize + startZoom) * activeScale
+                        root.setZoom(Math.round(size) - root.baseFontSize)
+                    }
+                }
             }
 
             // Qt would open the menu itself on right click, but at the cursor
@@ -219,6 +245,10 @@ ApplicationWindow {
         root.source = target
     }
 
+    function setZoom(value) {
+        root.zoom = Math.max(root.minZoom, Math.min(value, root.maxZoom))
+    }
+
     function goBack() {
         if (root.backStack.length === 0)
             return
@@ -256,16 +286,16 @@ ApplicationWindow {
     Shortcut {
         // Ctrl+Plus needs Shift on most layouts, hence the extra Ctrl+=.
         sequences: [StandardKey.ZoomIn, "Ctrl+="]
-        onActivated: root.zoom = Math.min(root.zoom + 1, root.maxZoom)
+        onActivated: root.setZoom(root.zoom + 1)
     }
     Shortcut {
         // Already Ctrl+Minus everywhere, plus whatever else the platform adds.
         sequences: [StandardKey.ZoomOut]
-        onActivated: root.zoom = Math.max(root.zoom - 1, root.minZoom)
+        onActivated: root.setZoom(root.zoom - 1)
     }
     Shortcut {
         // StandardKey has ZoomIn and ZoomOut, but no reset.
         sequence: "Ctrl+0"
-        onActivated: root.zoom = 0
+        onActivated: root.setZoom(0)
     }
 }

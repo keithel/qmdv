@@ -111,6 +111,8 @@ gesture that has to be aimed.
 | Mouse drag on the text itself | Select |
 | Mouse drag anywhere else | Pan (margins, padding, the ragged end of a line, gaps between blocks, below the text) |
 | Right click | The usual editing menu, at the pointer (Copy needs a selection) |
+| `Ctrl` + wheel | Zoom in / out |
+| Two-finger pinch (touchscreen or touchpad) | Zoom |
 | Touch drag | Pan, always |
 | Touch long press on text | Select that paragraph and open the same menu |
 
