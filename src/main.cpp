@@ -14,7 +14,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("qmdv"));
     QCoreApplication::setOrganizationName(QStringLiteral("qmdv"));
     QCoreApplication::setOrganizationDomain(QStringLiteral("kyzivat.com"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.2.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.3.0"));
 
     // Names the desktop entry that represents this window, so the shell shows
     // our icon and name instead of guessing. Without it QXcbWindow falls back to
