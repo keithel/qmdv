@@ -5,6 +5,9 @@ Markdown rendered is the path of least resistance. None of this changes
 rendering; it all removes steps between "there is a `.md` file" and "it is on
 screen, rendered".
 
+§6 is the one exception: it is about reading comfort once a document is up, and
+grew out of the toolbar that §4 had planned.
+
 Two standing constraints: qmdv stays a lightweight *reader*, and nothing here may
 make startup slower or dismissal harder. `Esc` closing the window is deliberate.
 
@@ -103,15 +106,24 @@ time it wakes.
   transient, because a visible control teaches itself — though provenance can
   still set the *default* pin state (menu-opened unpinned, Nautilus/CLI-opened
   pinned) so common cases need no clicks.
+  **The toolbar now exists (§6), and its Pin button means something narrower:**
+  keep the *toolbar* up and let it be moved. It does not touch window lifetime,
+  because there is no resident mode yet for it to matter to. Two pin-like controls
+  in one small toolbar would be exactly the accretion §6 warns about, so when this
+  lands it should become *one* control with one meaning — pinned = this window
+  stays *and* its toolbar stays — rather than a second button. Open: whether
+  "toolbar stays up" is worth keeping as a separate state once the window pin
+  exists, since moving the toolbar does not need either.
 - Dismissal itself is driven by window focus, not by the toolbar, so touch needs
   nothing extra to *close* a window. Reaching the *pin* is the gap, since hover
-  cannot reveal the toolbar on a touchscreen: let a **tap on empty space** reveal
-  it. `DocumentQuery.isTextAt` already separates glyphs from empty space, so the
+  cannot reveal the toolbar on a touchscreen: a **tap on empty space** reveals it.
+  **Done** (§6). `DocumentQuery.isTextAt` separates glyphs from empty space, so the
   touch grammar stays drag = pan, long press on text = select, tap on empty =
   show the toolbar.
 - Show pinned state somewhere persistent (the title), since a hover-only control
-  is invisible while hidden. Keep the toolbar to pin, maybe zoom: a floating
-  toolbar is exactly where a lightweight viewer accretes a UI it did not want.
+  is invisible while hidden. A *pinned* toolbar is its own indicator, but the
+  window pin of this section will not be, so the title still wants it. Keep the
+  toolbar to view controls: §6 has the rule for what earns a place.
 - Blur detection must ignore the app's own popups (`Qt::PopupFocusReason`) and a
   link raising the browser. Opening the GNOME top-bar menu **does** deactivate
   the window — the shell takes the input focus — and on Wayland that is
@@ -132,7 +144,8 @@ time it wakes.
 - **Recents** is a reading log: dedupe, prune missing files, cap the length,
   offer a clear action. Persisting scroll offset and zoom per file makes reopen
   continuous — the same idea as the existing reload-time `savedContentY`, made
-  durable.
+  durable. Today zoom, pin and toolbar position persist through one global
+  `Settings`, shared by every window; see §6 for why that stops being enough.
 
 ## 5. Flatpak
 
@@ -202,3 +215,94 @@ releases, screenshots and a maintained manifest to the standing cost. Note that
 the gesture layer still has no automated coverage, so a sandboxed build needs the
 same hand verification, with the added question of whether touch and the wheel
 behave identically through the portal.
+
+## 6. Reading comfort and the toolbar
+
+Not about bringing the viewer up but about what happens once it is: the text has
+to be readable on the screen in front of you. It started as a real need — a
+large display, a laptop, and eyes that glasses do not fully fix — and the toolbar
+that §4 had planned for a pin button turned out to be where it lives.
+
+**Done**
+
+- **Zoom** in points on the document font (`Ctrl++`/`Ctrl+=`, `Ctrl+-`,
+  `Ctrl+0`, `Ctrl`+wheel, two-finger pinch), clamped in one `setZoom()` and
+  persisted. Headings scale with it because the importer sizes them relatively.
+- **`FloatingToolbar`**: − / percentage / + / Reset / Pin. It slides in from the
+  top edge on pointer motion, on any zoom change, and on a touchscreen tap on
+  empty space; it retracts after three still seconds or when the pointer leaves.
+  At zoom 0 it is dimmed, so a *non-default* zoom is what stands out.
+- **Pin** keeps it up. A grip then drags it along the top edge, or past mid-window
+  to dock it at the bottom. A mouse finds the grip by hovering the toolbar, pinned
+  or not; touch has no hover, so for touch the grip exists only once pinned — a
+  transient panel that retracts in seconds is no place to start a drag, which was
+  an explicit decision. Position and pin state persist.
+- **Automated coverage** — the first for the gesture layer. The toolbar is plain
+  QML with callbacks in (`isEmptyAt`) and a signal out (`zoomRequested`), which is
+  what lets `tests/tst_floatingtoolbar.qml` drive real hover, drag and touch events
+  without the C++ types behind `Main.qml`.
+
+**Design tensions already worked through**
+
+- **Hover is a trap for overlays.** Qt stops offering hover to siblings under any
+  hovered item and only walks up to ancestors, so a `HoverHandler` (or a `Control`)
+  stacked above the text silently kills `selectByMouse` beneath it. Invariant 10
+  in `CLAUDE.md`; any future overlay inherits it.
+- **A finger's lift reads as "pointer left"** to a `HoverHandler`, so hover
+  handlers that drive show/hide must be mouse and touchpad only.
+- **Tap tolerance.** `TapHandler`'s default drag threshold is mouse-sized and a
+  fingertip routinely exceeds it between touching and lifting, so taps were
+  dropped as drags. It is now 30, a guess worth tuning on more than one device.
+- **Touch tap is still slightly unreliable — revisit.** Hand-tested on a real
+  touchscreen after the threshold change: much better, not perfect, and left as is
+  deliberately. What is known:
+  - Cause found and fixed in part: `TapHandler`'s default `dragThreshold` is the
+    mouse-sized `startDragDistance` (10 px), and a tap was dropped as a drag once
+    the finger drifted past it. Raised to 30 in `FloatingToolbar.qml`.
+  - Synthetic tests cannot reproduce the remainder. They pass for a 17 px drift
+    and a 120 px swipe, so whatever still fails depends on real finger behaviour.
+  - Untested suspects, roughly by likelihood: the 30 px figure is simply still too
+    small for some taps; a tap held past `longPressThreshold` (the style hint
+    `mousePressAndHoldInterval`, typically 800 ms) is no longer a tap; the tap
+    lands where `isTextAt` says there is text, for instance just beside a ragged
+    line end, so it is correctly ignored; or the `Flickable` beneath and the
+    passive tap grab interact on very small movements.
+  - To investigate on the device: run with
+    `QT_LOGGING_RULES="qt.quick.handler.tap=true"` and tap repeatedly. It logs when
+    the drag threshold is exceeded, which separates "dropped as a drag" from "never
+    delivered". Also log `isEmptyAt`'s answer at the tap point to rule out the
+    hit test.
+  - A cheap fallback if it stays flaky: also reveal on `onLongPressed`, or switch
+    the handler to `gesturePolicy: TapHandler.ReleaseWithinBounds` and measure
+    travel by hand — at the cost that a pan then reveals the toolbar too.
+- **What earns a place on the toolbar:** controls that act on the *view* (zoom,
+  pin), not the *content* (search, copy, table of contents). The standing worry is
+  a lightweight reader accreting a UI it did not want, and this is the rule that
+  answers it.
+
+**Ideas, roughly in order of payoff**
+
+- **Show zoom in the title** when non-default (`README.md — 127% — qmdv`). The
+  point of the toolbar's dimming was making a zoomed viewer obvious, and the title
+  does it even while the toolbar is hidden. It also gives §4's window-pin
+  somewhere persistent to show itself.
+- **Raise the ceiling and rethink the step.** `maxZoom` tops out at 23 pt from an
+  11 pt base, which is little headroom for low vision, and a fixed 1 pt step is
+  ~9% at the bottom and ~4% at the top. Percentage (geometric) steps feel even.
+- **The measure does not scale with zoom.** `maxTextWidth` is 900 *pixels*, so
+  zooming in cuts the characters per line in half or worse while the window sits
+  mostly empty. Scale the cap with the font size, or let it grow with zoom.
+- **Touch parity.** Back (`Alt+Left`), Reload and Close are keyboard-only today, so
+  a touchscreen has no way back after following a link. A Back button that appears
+  when the back stack is non-empty is the natural next resident of the toolbar, and
+  passes the view-not-content rule since it is navigation.
+- **Keyboard discoverability.** The toolbar reveals on pointer motion, zoom change
+  or a touch tap, so a keyboard-only user never sees it unless zooming. A shortcut
+  to show it, and one to toggle pin, would close that.
+- **Per-file zoom.** One global zoom is wrong the moment one document is dense
+  and another is not, and it interacts with one-window-per-file. Remember zoom per
+  path, with the global value as the default — which wants §4's recents store.
+- **Images do not scale with zoom**, only the font. Check whether that is the
+  importer's limit before proposing a fix; the README's rule about rendering gaps
+  applies.
+

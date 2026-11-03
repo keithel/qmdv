@@ -47,7 +47,11 @@ qt_add_qml_module(qmdv
     URI Qmdv
     VERSION 1.0
     QML_FILES
+        qml/FloatingToolbar.qml
         qml/Main.qml
+    RESOURCES
+        qml/icons/pin.svg
+        qml/icons/pin-tilted.svg
     SOURCES
         src/codeblockstyler.h
         src/codeblockstyler.cpp

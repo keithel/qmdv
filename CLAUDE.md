@@ -110,6 +110,14 @@ Each of these was either a real bug here or a trap this code sets, and each fail
    one. It is reverse-DNS because a `DBusActivatable` application's bus name is
    its desktop file ID minus `.desktop`, and renaming later would invalidate the
    `xdg-mime` association and any pinned launcher.
+10. **No `HoverHandler` on an item stacked above content that needs hover.** Once an
+   item or `HoverHandler` under the pointer is hovered, `deliverHoverEventRecursive`
+   stops offering the event to siblings beneath it and only walks up to ancestors
+   (a `Control`, such as a `Pane`, is hoverable too). An overlay with its own
+   `HoverHandler` therefore starves `textHover` and `selectByMouse` below it, with
+   no warning. `FloatingToolbar` parents its window-wide handler to the overlay's
+   parent for this reason, and restricts it to mouse and touchpad because a finger's
+   release counts as leaving. `tests/tst_floatingtoolbar.qml` covers both.
 
 ## Conventions
 
@@ -121,9 +129,13 @@ Verify Qt behaviour against the source tree shipped with the Qt install
 invariant above came from reading it, and several contradicted a plausible-looking
 assumption.
 
-The gesture layer has no automated coverage and cannot easily get any: verify it
-by hand, with `tests/navigation-fixture.md` for the link-following and
-back-navigation branches. Note that `-platform offscreen` reports fewer key
+The gesture layer in `Main.qml` has no automated coverage and cannot easily get
+any: verify it by hand, with `tests/navigation-fixture.md` for the link-following
+and back-navigation branches. The exception is `FloatingToolbar`, which is plain
+QML with no C++ behind it and so runs under Qt Quick Test
+(`tests/tst_floatingtoolbar.qml`) with real hover, drag and touch events — pull
+new gesture logic out into a component like that when you can. Synthetic touch
+drags need small steps; a single large jump is not a drag any touchscreen sends. Note that `-platform offscreen` reports fewer key
 bindings than a real desktop, so a clean offscreen startup does **not** prove a
 clean startup for the user.
 

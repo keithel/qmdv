@@ -1,0 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Keith Kyzivat <kamaji@gmail.com> -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Push pin, upright: the pinned state. Single colour; the button tints it. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <path fill="#000" d="M7 2.5h10a1 1 0 0 1 0 2h-1v5.2l2.7 3.6a1 1 0 0 1-.8 1.6h-5.4v6.6L12 22.5l-.5-1.1v-6.6H6.1a1 1 0 0 1-.8-1.6L8 9.7V4.5H7a1 1 0 0 1 0-2z"/>
+</svg>

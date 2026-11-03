@@ -19,12 +19,14 @@ CMakeLists.txt
 share/applications/        desktop entry, configured for the install prefix
 share/icons/               scalable app icon
 qml/Main.qml               window, layout, navigation, shortcuts, gestures
+qml/FloatingToolbar.qml    hover-revealed zoom/pin toolbar (plain QML, tested alone)
 src/main.cpp               CLI, one window per file
 src/markdowndocument.*     file loading + watching, link resolution
 src/documentattachment.*   base for helpers that attach to a text item's document
 src/codeblockstyler.*      walks the QTextDocument, tints code blocks
 src/documentquery.*        hit tests and block ranges over the laid-out document
 tests/tst_documentquery.*  hit-test and block-range coverage
+tests/tst_floatingtoolbar.*  Qt Quick Test over the toolbar: hover, pin, drag, touch
 ```
 
 ## Build
@@ -125,12 +127,20 @@ Any pan clears the selection.
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `Esc`, `Ctrl+W`, `Ctrl+Q` | Close |
 
-A small zoom panel drops from the top edge while the pointer moves over the window
-(and whenever the zoom changes), with `−`, `+` and *Reset* buttons. At the default
-zoom it is dimmed; a non-default zoom is shown bold. It retracts after three still
-seconds, or when the pointer leaves the window.
+A small toolbar drops from the top edge while the pointer moves over the window,
+whenever the zoom changes, and on a touchscreen tap on empty space. It has `−`,
+`+` and *Reset* for zoom, dimmed at the default zoom and bold otherwise, and
+retracts after three still seconds or when the pointer leaves the window.
 
-Window geometry and zoom persist through the `Settings` QML type.
+*Pin* keeps it up. A grip at its left drags it along the top edge, or down toward
+the bottom edge to dock it there. A mouse finds the grip by hovering the toolbar,
+pinned or not; touch has no hover, so for touch the grip is there once the toolbar
+is pinned. Where it sits, and whether it is pinned, are remembered. Pin here means
+"keep this toolbar visible", not the roadmap's "keep this window open when focus
+is lost".
+
+Window geometry, zoom and the toolbar's pin and position persist through the
+`Settings` QML type.
 
 ## Desktop integration
 
